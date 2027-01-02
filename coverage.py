@@ -51,26 +51,26 @@ def avg(values):
     return round(mean(values), 6)
 
 def score(coords, points, used):
-    scores = []
+    hits = {i: 0 for i in used}
+    neighbors = {i: 0 for i in used}
     for i in used:
-        hits = 0
-        neighbors = 0
-
         for j in used:
+            if j <= i:  # skip A-A and S-A b/c we already count A-S
+                continue
             ref_dist = dist(coords[i], coords[j])
             if ref_dist <= 0.000001 or ref_dist > 15:
                 continue
-    
-            neighbors += 1
-            change = abs(ref_dist - dist(points[i], points[j]))
 
-            # change = 2 -> only the last check passes
+            neighbors[i] += 1  # A-S counts as a neighbor for both A and S
+            neighbors[j] += 1
+            change = abs(ref_dist - dist(points[i], points[j]))
+            # https://doi.org/10.1093/bioinformatics/btt473 for the 4 cutoffs
             for limit in [0.5, 1, 2, 4]:
-                if change < limit:
-                    hits += 1
-        # 4 checks per neighbor.. 25 points each
-        if neighbors:
-            scores.append(25 * hits / neighbors)
+                if change < limit:  # change = 2 -> only 4 passes
+                    hits[i] += 1
+                    hits[j] += 1
+
+    scores = [25 * hits[i] / neighbors[i] for i in used if neighbors[i]]
     return avg(scores)
 
 def show(label, a, b):
