@@ -84,6 +84,30 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(float(rows[2]["a_shared_pct"]), 25)
 
 
+    def test_runtime_flags_and_refinement(self):
+        self.a["statistics"]["cmdString"] = "--threads 4 -v 2 --guide-tree 'job A/tree' --fast 0"
+        self.b["statistics"]["cmdString"] = "--threads=8 -v 3 --guide-tree=treeB --fast 0"
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Warning", result.stdout)
+
+        self.b["statistics"]["cmdString"] += " --refine-iters 2"
+        result = self.run_tool("--out-dir", "results")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        html = (self.folder / "results/report.html").read_text()
+        self.assertIn("Warning: FoldMason settings differ", html)
+
+    def test_aligned_residue_without_a_column_score(self):
+        # A is aligned but unscored in report B. G is a real gap.
+        self.b["scores"][0] = -1
+        self.b["statistics"]["msaLDDT"] = 0.4
+        self.b["entries"][0]["ca"] = "45,0,0,9,0,0,13,0,0"
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Shared positions 3 (75.0%)", result.stdout)
+        self.assertIn("Reuse shared scores 88.0 80.0 A", result.stdout)
+        self.assertIn("Optifold shared 50.0 33.333333 A", result.stdout)
+
     def test_distance_cutoff(self):
         # A to S is exactly 15 Å. S to T is 16 Å.
         ref = "-1,0,0,4,0,0,14,0,0,30,0,0"

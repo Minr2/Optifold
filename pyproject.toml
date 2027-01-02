@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.27"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "optifold-coverage"
@@ -17,17 +17,12 @@ Repository = "https://github.com/Minr2/Optifold"
 Issues = "https://github.com/Minr2/Optifold/issues"
 
 [project.scripts]
-optifold-coverage = "optifold_coverage:main"
+optifold-coverage = "optifold_coverage.coverage:main"
 
-[tool.hatch.version]
-path = "coverage.py"
+# Install coverage.py under optifold_coverage to avoid the unrelated coverage module.
+[tool.setuptools]
+packages = ["optifold_coverage"]
+package-dir = {optifold_coverage = "."}
 
-[tool.hatch.build.targets.sdist]
-include = ["/coverage.py", "/LICENSE", "/README.md", "/pyproject.toml"]
-
-# Keep python3 coverage.py working without installing a module named coverage.
-[tool.hatch.build.targets.wheel]
-bypass-selection = true
-
-[tool.hatch.build.targets.wheel.force-include]
-"coverage.py" = "optifold_coverage.py"
+[tool.setuptools.dynamic]
+version = {attr = "optifold_coverage.coverage.__version__"}

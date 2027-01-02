@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import re
+import shlex
 
 from html import escape
 from itertools import product
@@ -64,6 +65,16 @@ def read(path):
     return rows, scores, round(100 * original, 6), stats.get("cmdString")
 
 
+def alignment_settings(command):
+    # Galaxy can change the thread count and paths for each run.
+    runtime = argparse.ArgumentParser(add_help=False, allow_abbrev=False, exit_on_error=False)
+    runtime.add_argument("--threads", "-v", "--guide-tree", "--report-mode", "--gpu", nargs="?")
+    try:
+        return runtime.parse_known_args(shlex.split(command))[1]
+    except (ValueError, argparse.ArgumentError):
+        return command
+
+
 def align(rows, scores, ref):
     # take out the ref -> only the partner is left
     partners = rows.keys() - {ref}
@@ -80,8 +91,10 @@ def align(rows, scores, ref):
     for col, (a, b, score) in enumerate(columns, 1):
         if a == b == "-" or ("-" in (a, b) and score >= 0):
             raise ValueError("check the gaps in the report")
-        if score >= 0:  # 0 is a score, -1 is missing
+        # A -1 can still have two aligned residues. Keep their coordinates.
+        if a != "-" and b != "-":
             points[i] = coords[j]
+        if score >= 0:
             pct[i] = round(100 * score, 6)
         if a != "-":
             positions[i] = (col, j + 1 if b != "-" else "NA")
@@ -245,8 +258,6 @@ def run(path_a, path_b, folder=None):
     refs = rows_a.keys() & rows_b.keys()
     if len(refs) != 1:
         raise ValueError("need exactly one structure in common")
-    if settings_a != settings_b:
-        raise ValueError("use matching FoldMason settings")
 
     ref = refs.pop()
     seq, coords = ref
@@ -260,15 +271,20 @@ def run(path_a, path_b, folder=None):
     length = len(seq)
     overview = [
         f"Reference length {length}",
-        coverage("Scored in A", len(a), length),
-        coverage("Scored in B", len(b), length),
+        coverage("Scored in A", len(pct_a), length),
+        coverage("Scored in B", len(pct_b), length),
         coverage("Shared positions", len(common), length),
         coverage("Only in A", len(a) - len(common), length),
         coverage("Only in B", len(b) - len(common), length),
     ]
 
-    reuse_a = avg([pct_a[i] for i in common])
-    reuse_b = avg([pct_b[i] for i in common])
+    # Reuse only the scores FoldMason reported at shared positions.
+    reported_a = [pct_a[i] for i in common if i in pct_a]
+    reported_b = [pct_b[i] for i in common if i in pct_b]
+    if len(reported_a) != len(common) or len(reported_b) != len(common):
+        overview.append(f"Scores reused at shared positions: A {len(reported_a)}, B {len(reported_b)}")
+    reuse_a = avg(reported_a)
+    reuse_b = avg(reported_b)
     start = leader(original_a, original_b)
     separate = leader(own_a, own_b)
     end = leader(shared_a, shared_b)
@@ -289,6 +305,12 @@ def run(path_a, path_b, folder=None):
     if {start, end} == {"A", "B"}:
         if a.keys() != b.keys() or len(scores_a) != len(scores_b):
             results.append("recheck on shared positions")
+
+    if settings_a != settings_b:
+        if not settings_a or not settings_b:
+            results.append("Warning: FoldMason settings are missing from one report.")
+        elif alignment_settings(settings_a) != alignment_settings(settings_b):
+            results.append("Warning: FoldMason settings differ between A and B.")
 
     if folder is None:
         print("Optifold Coverage")
