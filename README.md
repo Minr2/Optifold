@@ -1,6 +1,6 @@
 # Optifold
 
-Current version: v0.4
+Current version: v0.1.0
 
 This is the official documentation for Optifold, a product by ExAnte Labs (https://exantelabs.org/). Optifold aims to innovate the world of protein folding by finding ways to reduce time and computational cost (GPU) while maintaining accuracy for under-resourced labs.
 

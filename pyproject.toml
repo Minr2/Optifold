@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "optifold-coverage"
+dynamic = ["version"]
+description = "Compare local distances on shared reference residues in two FoldMason reports"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "ExAnte Labs"}]
+
+[project.urls]
+Repository = "https://github.com/Minr2/Optifold"
+Issues = "https://github.com/Minr2/Optifold/issues"
+
+[project.scripts]
+optifold-coverage = "optifold_coverage:main"
+
+[tool.hatch.version]
+path = "coverage.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["/coverage.py", "/LICENSE", "/README.md", "/pyproject.toml"]
+
+# Keep python3 coverage.py working without installing a module named coverage.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"coverage.py" = "optifold_coverage.py"
