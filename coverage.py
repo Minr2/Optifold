@@ -1,7 +1,7 @@
 import json
 import sys
 from itertools import product
-from math import  floor, dist
+from math import floor, dist
 from statistics import mean
 
 def read(path):
@@ -76,10 +76,11 @@ def find_pairs(coords, used):
     return pairs
 
 def score(hits, neighbors):
-    scores = [25 * hits[i]/ neighbors[i] for i in hits if neighbors[i] == True]
+    scores = [25 * hits[i] / neighbors[i] for i in hits if neighbors[i] > 0]
     return avg(scores)
 
 def compare(pairs, points, common):
+
     hits = {i: 0 for i in points}
     neighbors = {i: 0 for i in points}
     shared_hits = {i: 0 for i in common}
@@ -107,6 +108,14 @@ def compare(pairs, points, common):
 
     return score(hits, neighbors), score(shared_hits, shared_neighbors)
 
+def coverage(label, count, length):
+    # all percentages here use the full length
+    if length:
+        pct = str(round(100 * count / length, 1)) + "%"
+    else:
+        pct = "NA"
+    print(label, count, f"({pct})")
+
 def show(label, a, b):
     if "NA" in (a, b):
         lead = "NA"
@@ -116,8 +125,32 @@ def show(label, a, b):
         lead = "A"
     else:
         lead = "B"
-    print(label, a,b, lead,sep=",")
+    print(label, a, b, lead)
     return lead
+
+
+def outcome(first, last):
+    if "NA" in (first, last):
+        return "cannot compare"
+    if first == last == "tie":
+        return "Tie in both"
+    if "tie" in (first, last):
+        return f"{first} to {last}"
+    if first == last:
+        return f"Same leader ({first})"
+    return f"Ranking changed ({first} to {last})"
+
+def margin(lead, a, b):
+    if lead == "NA":
+        return "no score available"
+    if lead == "tie":
+        return "Tie (0%)"
+
+    gap = abs(a - b)
+    digits = 6 if gap < 0.01 else 2
+    amount = round(gap, digits)
+    unit = "percentage point" if amount == 1 else "percentage points"
+    return f"{lead} leads by {amount} {unit}"
 
 path_a, path_b = sys.argv[1:]
 rows_a, scores_a, original_a = read(path_a)
@@ -138,15 +171,27 @@ pairs = find_pairs(coords, a.keys()| b.keys())  # either side, so we keep G
 own_a, shared_a = compare(pairs, a, common)
 own_b, shared_b = compare(pairs, b, common)
 
-print(len(common), "of", len(seq), "shared positions")
-print("check ,  A (%),B (%) , leads")
+length = len(seq)
+print("Optifold Coverage")
+print("Reference length", length)
+coverage("Scored in A", len(a), length)
+coverage("Scored in B", len(b), length)
+coverage("Shared positions", len(common), length)
+coverage("Only in A", len(a) - len(common), length)
+coverage("Only in B", len(b) - len(common), length)
 
-start = show("Foldmason", original_a, original_b)
-show("reuse shared scores", avg([pct_a[i] for i in common]), avg([pct_b[i] for i in common]))
-show("optifold separate", own_a, own_b)
-end = show("optifold shared", shared_a, shared_b)
+print("Comparison A (%) B (%) Leads")
+start = show("FoldMason original", original_a, original_b)
+show("Reuse shared scores", avg([pct_a[i] for i in common]), avg([pct_b[i] for i in common]))
+separate = show("Optifold separate", own_a, own_b)
+end = show("Optifold shared", shared_a, shared_b)
+
+# separate vs shared keeps the formula the same and changes which positions count
+print("Original vs shared", outcome(start, end))
+print("Coverage effect", outcome(separate, end))
+print("Separate comparison", margin(separate, own_a, own_b))
+print("Shared comparison", margin(end, shared_a, shared_b))
 
 if {start, end} == {"A", "B"}:
     if a.keys() != b.keys() or len(scores_a) != len(scores_b):
         print("recheck on shared positions")
-
