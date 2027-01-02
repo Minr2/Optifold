@@ -54,6 +54,21 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("Original vs shared Ranking changed (A to B)", lines)
         self.assertIn("Coverage effect Same leader (B)", lines)
 
+    def test_ftsy_example(self):
+        result = subprocess.run(
+            [sys.executable, "-B", SCRIPT, "a.json", "b.json"],
+            cwd=SCRIPT.parent, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        plain = [" ".join(line.split()) for line in lines]
+        self.assertIn("Shared positions 270 (89.1%)", plain)
+        self.assertIn("Coverage effect Ranking changed (B to A)", plain)
+        self.assertNotIn("\t", result.stdout)
+        header = next(i for i, line in enumerate(lines) if line.startswith("Comparison"))
+        for row in lines[header + 1:header + 5]:
+            self.assertIn(row[lines[header].index("Leads"):], ("A", "B"))
+
     def test_coverage_alone_changes_the_ranking(self):
         # Move G away from its neighbors in A. Only A's separate score uses G.
         self.a["entries"][1]["ca"] = "0,0,0,2,0,0,40,0,0,8,0,0,12,0,0"
@@ -104,9 +119,10 @@ class CoverageTests(unittest.TestCase):
         self.b["entries"][0]["ca"] = "45,0,0,9,0,0,13,0,0"
         result = self.run_tool()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Shared positions 3 (75.0%)", result.stdout)
-        self.assertIn("Reuse shared scores 88.0 80.0 A", result.stdout)
-        self.assertIn("Optifold shared 50.0 33.333333 A", result.stdout)
+        lines = [" ".join(line.split()) for line in result.stdout.splitlines()]
+        self.assertIn("Shared positions 3 (75.0%)", lines)
+        self.assertIn("Reuse shared scores 88.0 80.0 A", lines)
+        self.assertIn("Optifold shared 50.0 33.333333 A", lines)
 
     def test_distance_cutoff(self):
         # A to S is exactly 15 Å. S to T is 16 Å.

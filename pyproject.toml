@@ -26,3 +26,6 @@ package-dir = {optifold_coverage = "."}
 
 [tool.setuptools.dynamic]
 version = {attr = "optifold_coverage.coverage.__version__"}
+
+[tool.setuptools.package-data]
+optifold_coverage = ["a.json", "b.json"]

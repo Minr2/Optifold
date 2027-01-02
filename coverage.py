@@ -270,12 +270,12 @@ def run(path_a, path_b, folder=None):
 
     length = len(seq)
     overview = [
-        f"Reference length {length}",
-        coverage("Scored in A", len(pct_a), length),
-        coverage("Scored in B", len(pct_b), length),
-        coverage("Shared positions", len(common), length),
-        coverage("Only in A", len(a) - len(common), length),
-        coverage("Only in B", len(b) - len(common), length),
+        f"Reference length      {length}",
+        coverage("Scored in A          ", len(pct_a), length),
+        coverage("Scored in B          ", len(pct_b), length),
+        coverage("Shared positions     ", len(common), length),
+        coverage("Only in A            ", len(a) - len(common), length),
+        coverage("Only in B            ", len(b) - len(common), length),
     ]
 
     # Reuse only the scores FoldMason reported at shared positions.
@@ -297,10 +297,10 @@ def run(path_a, path_b, folder=None):
 
     # separate vs shared keeps the formula the same and changes which positions count
     results = [
-        "Original vs shared " + outcome(start, end),
-        "Coverage effect " + outcome(separate, end),
-        "Separate comparison " + margin(separate, own_a, own_b),
-        "Shared comparison " + margin(end, shared_a, shared_b),
+        "Original vs shared    " + outcome(start, end),
+        "Coverage effect       " + outcome(separate, end),
+        "Separate comparison   " + margin(separate, own_a, own_b),
+        "Shared comparison     " + margin(end, shared_a, shared_b),
     ]
     if {start, end} == {"A", "B"}:
         if a.keys() != b.keys() or len(scores_a) != len(scores_b):
@@ -316,13 +316,18 @@ def run(path_a, path_b, folder=None):
         print("Optifold Coverage")
         for line in overview:
             print(line)
-        print("Comparison A (%) B (%) Leads")
-        for row in rows:
-            print(*row)
+        print()
+        print("Comparison            A (%)       B (%)       Leads")
+        for label, first, second, lead in rows:
+            print(label.ljust(21), str(first).ljust(11), str(second).ljust(11), lead)
+        print()
         for line in results:
             print(line)
         return
 
+    # Keep the terminal spacing out of the Galaxy report.
+    overview = [" ".join(line.split()) for line in overview]
+    results = [" ".join(line.split()) for line in results]
     if folder.exists() or folder.is_symlink():
         raise ValueError("pick a new output folder")
     folder.parent.mkdir(parents=True, exist_ok=True)
