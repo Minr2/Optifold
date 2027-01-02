@@ -1,6 +1,7 @@
 import json
 import sys
-from math import dist
+from itertools import product
+from math import  floor, dist
 from statistics import mean
 
 def read(path):
@@ -50,28 +51,61 @@ def avg(values):
         return "NA"
     return round(mean(values), 6)
 
-def score(coords, points, used):
-    hits = {i: 0 for i in used}
-    neighbors = {i: 0 for i in used}
+def find_pairs(coords, used):
+    # https://docs.lammps.org/Developer_par_neigh.html - box idea
+    cutoff = 15  # box width in angstroms
+    offsets = list(product((-1, 0, 1), repeat=3))  # 3x3x3 including our box
+    boxes = {}
+    pairs = []
+
     for i in used:
-        for j in used:
-            if j <= i:  # skip A-A and S-A b/c we already count A-S
-                continue
-            ref_dist = dist(coords[i], coords[j])
-            if ref_dist <= 0.000001 or ref_dist > 15:
-                continue
+        x, y, z = coords[i]
+        x = floor(x / cutoff)  # 31 -> box 2, -1 -> box -1
+        y = floor(y / cutoff)
+        z = floor(z / cutoff)
 
-            neighbors[i] += 1  # A-S counts as a neighbor for both A and S
-            neighbors[j] += 1
-            change = abs(ref_dist - dist(points[i], points[j]))
-            # https://doi.org/10.1093/bioinformatics/btt473 for the 4 cutoffs
-            for limit in [0.5, 1, 2, 4]:
-                if change < limit:  # change = 2 -> only 4 passes
-                    hits[i] += 1
-                    hits[j] += 1
+        for dx, dy, dz in offsets:
+            box = (x + dx, y + dy, z + dz)
+            for j in boxes.get(box, ()):
+                ref_dist = dist(coords[i], coords[j])
+                if 0.000001 < ref_dist <= cutoff:  # next box can still be too far
+                    pairs.append((i, j, ref_dist))
 
-    scores = [25 * hits[i] / neighbors[i] for i in used if neighbors[i]]
+        # add i last b/c only want to check points seen before
+        boxes.setdefault((x, y, z), []).append(i)
+    return pairs
+
+def score(hits, neighbors):
+    scores = [25 * hits[i]/ neighbors[i] for i in hits if neighbors[i] == True]
     return avg(scores)
+
+def compare(pairs, points, common):
+    hits = {i: 0 for i in points}
+    neighbors = {i: 0 for i in points}
+    shared_hits = {i: 0 for i in common}
+    shared_neighbors = {i: 0 for i in common}
+
+    for i, j, ref_dist in pairs:
+        if i not in points or j not in points:
+            continue
+
+        change = abs(ref_dist - dist(points[i], points[j]))
+        pair_hits = 0
+        # https://doi.org/10.1093/bioinformatics/btt473 for  cutoffs
+        for limit in [0.5, 1, 2, 4]:
+            if change < limit:  # change = 2 -> only 4 passes
+                pair_hits += 1
+
+        # if B is missing G, S-G still counts for A but not for shared
+        both = i in common and j in common
+        for pos in (i, j):
+            hits[pos] += pair_hits
+            neighbors[pos] += 1
+            if both:
+                shared_hits[pos] += pair_hits
+                shared_neighbors[pos] += 1
+
+    return score(hits, neighbors), score(shared_hits, shared_neighbors)
 
 def show(label, a, b):
     if "NA" in (a, b):
@@ -100,14 +134,17 @@ seq, coords = ref
 a, pct_a = align(rows_a, scores_a, ref)
 b, pct_b = align(rows_b, scores_b, ref)
 common = a.keys() & b.keys()  # {0, 1, 2, 3} & {0, 2, 3} -> {0, 2, 3}
+pairs = find_pairs(coords, a.keys()| b.keys())  # either side, so we keep G
+own_a, shared_a = compare(pairs, a, common)
+own_b, shared_b = compare(pairs, b, common)
 
 print(len(common), "of", len(seq), "shared positions")
 print("check ,  A (%),B (%) , leads")
 
 start = show("Foldmason", original_a, original_b)
 show("reuse shared scores", avg([pct_a[i] for i in common]), avg([pct_b[i] for i in common]))
-show("optifold separate", score(coords, a, a.keys()), score(coords, b, b.keys()))
-end = show("optifold shared", score(coords, a, common), score(coords, b, common))
+show("optifold separate", own_a, own_b)
+end = show("optifold shared", shared_a, shared_b)
 
 if {start, end} == {"A", "B"}:
     if a.keys() != b.keys() or len(scores_a) != len(scores_b):
